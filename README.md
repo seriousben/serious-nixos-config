@@ -4,17 +4,25 @@
 
 ### Update dependencies
 ```
-nix flake update
+make update
 ```
+
+Runs `nix flake update`, warns when a newer NixOS release exists, then runs
+`make check`. A formatting or lint failure fails the target.
 
 ### Apply changes
 ```
 darwin-rebuild switch --flake
 ```
 
-### Manual changes
+### Check formatting and lints
+```
+make check   # fail on drift, change nothing
+make fmt     # rewrite files in place
+```
 
-- `touch ~/.hushlogin`: disable last login message on shell start
+`check` runs `nixfmt --check`, `statix check`, and `deadnix --fail` over every
+tracked `.nix` file. All three tools ship in the system profile.
 
 ## Roadmap
 

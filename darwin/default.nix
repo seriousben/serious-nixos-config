@@ -30,6 +30,8 @@ in
       # nix development
       nixd
       nixfmt
+      statix
+      deadnix
 
       # development
       just
@@ -49,12 +51,13 @@ in
       yq-go
       envsubst
       mysides
+      dockutil
 
       # rust
       rustup
 
       # node
-      nodejs_24
+      nodejs_26
       pnpm
 
       # python

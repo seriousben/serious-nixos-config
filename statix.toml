@@ -1,0 +1,5 @@
+# W10 wants `_` instead of `{ ... }` for empty function arguments. At the top
+# level of a module the argument is the module argument set, which is not empty,
+# so `{ ... }` is correct and `{ _ }` would reject it.
+disabled = ["empty_pattern"]
+ignore = [".direnv"]

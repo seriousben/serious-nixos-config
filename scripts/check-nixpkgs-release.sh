@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/run/current-system/sw/bin/bash
 # Warns when a newer stable NixOS release branch is available than the one
 # pinned in flake.nix.
 #

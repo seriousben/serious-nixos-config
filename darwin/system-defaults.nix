@@ -3,6 +3,12 @@
   user,
   ...
 }:
+let
+  # Chrome installs its "Chrome Apps" as bundles here. Chrome removes the bundle
+  # whenever Chrome decides the app is gone, so re-add it on every activation,
+  # but only when the bundle is really there.
+  devinApp = "/Users/${user}/Applications/Chrome Apps.localized/Devin.app";
+in
 {
   # System activation scripts
   system.activationScripts.postActivation.text = ''
@@ -19,6 +25,25 @@
     /usr/bin/sudo -u "${user}" ${pkgs.mysides}/bin/mysides add "Applications" "file:///Applications/" || true
 
     echo "Finder sidebar configuration complete"
+
+    # Keep the Devin Chrome app in the Dock. nix-darwin rewrites `persistent-apps`
+    # as a whole array earlier in activation, which drops any entry it does not
+    # know about, so this runs after that write. The bundle is added only when it
+    # exists, since Chrome removes it when it decides the app is gone.
+    echo "Configuring dock..."
+    devin_app="${devinApp}"
+    # dockutil defaults to the plist of its own user's home. Under the root
+    # activation script that is /var/root, so every call must name the user plist.
+    dock_plist="/Users/${user}/Library/Preferences/com.apple.dock.plist"
+    if [ -d "$devin_app" ]; then
+      if ! ${pkgs.dockutil}/bin/dockutil --find "Devin" "$dock_plist" >/dev/null 2>&1; then
+        ${pkgs.dockutil}/bin/dockutil --add "$devin_app" "$dock_plist" || true
+      fi
+    else
+      echo "Skipping Devin dock item, bundle not present: $devin_app"
+    fi
+
+    echo "Dock configuration complete"
   '';
 
   fonts = {
@@ -101,8 +126,6 @@
           # Sets home directory as the default folder when opening a new Finder window
           NewWindowTargetPath = "file:///Users/${user}/";
           NewWindowTarget = "PfHm";
-          # Sets the default search scope to current folder
-          FXDefaultSearchScope = "SCcf";
           # Enables opening files in tabs rather than new windows
           FinderSpawnTab = true;
           # Disables warning when emptying the trash
@@ -169,8 +192,6 @@
           DialogType = "none";
         };
       };
-
-
 
       # Launch Services settings (handles file associations and app launching)
       LaunchServices = {

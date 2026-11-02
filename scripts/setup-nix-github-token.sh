@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/run/current-system/sw/bin/bash
 # Creates ~/.config/nix/nix-access-tokens.conf with a GitHub PAT
 # from 1Password, used by Nix to fetch private GitHub flake inputs.
 #

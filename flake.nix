@@ -48,7 +48,6 @@
       flake = false;
     };
 
-
     # Fish shell plugins
     theme-bobthefish = {
       url = "github:oh-my-fish/theme-bobthefish";

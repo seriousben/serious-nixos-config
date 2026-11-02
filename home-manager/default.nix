@@ -1,12 +1,24 @@
 {
   config,
   pkgs,
-  lib,
-  inputs,
   ...
 }:
 let
-  scriptsDir = "${config.home.homeDirectory}/src/seriousben/serious-nixos-config/scripts";
+  home = config.home.homeDirectory;
+  scriptsDir = "${home}/src/seriousben/serious-nixos-config/scripts";
+
+  # Files launchd writes maintenance output to. All maintenance scripts log to
+  # stderr, so the stdout files stay empty.
+  maintenanceLogs = [
+    "${home}/gc_screenshot-stderr.log"
+    "${home}/gc_screenshot-stdout.log"
+    "${home}/organize_downloads-stderr.log"
+    "${home}/organize_downloads-stdout.log"
+    "${home}/cleanup_agent_plans-stderr.log"
+    "${home}/cleanup_agent_plans-stdout.log"
+    "${home}/rotate_logs-stderr.log"
+    "${home}/rotate_logs-stdout.log"
+  ];
 
   # Named wrapper scripts for launchd agents
   gc-screenshots = pkgs.writeShellScript "gc-screenshots" ''
@@ -17,6 +29,9 @@ let
   '';
   cleanup-agent-plans = pkgs.writeShellScript "cleanup-agent-plans" ''
     exec ${scriptsDir}/cleanup-agent-plans.sh --verbose
+  '';
+  rotate-logs = pkgs.writeShellScript "rotate-logs" ''
+    exec ${scriptsDir}/rotate-logs.sh --verbose ${builtins.concatStringsSep " " maintenanceLogs}
   '';
 in
 {
@@ -76,6 +91,23 @@ in
           };
           StandardErrorPath = "${config.home.homeDirectory}/cleanup_agent_plans-stderr.log";
           StandardOutPath = "${config.home.homeDirectory}/cleanup_agent_plans-stdout.log";
+        };
+      };
+      # Runs after the other maintenance agents (hour 12) so it rotates the
+      # output they just wrote. Truncates in place; see scripts/rotate-logs.sh.
+      rotate_logs = {
+        enable = true;
+        config = {
+          Program = "${rotate-logs}";
+          ProgramArguments = [ "${rotate-logs}" ];
+          RunAtLoad = false;
+          KeepAlive = false;
+          StartCalendarInterval = {
+            Hour = 13;
+            Minute = 0;
+          };
+          StandardErrorPath = "${config.home.homeDirectory}/rotate_logs-stderr.log";
+          StandardOutPath = "${config.home.homeDirectory}/rotate_logs-stdout.log";
         };
       };
     };

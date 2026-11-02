@@ -11,17 +11,19 @@ let
   repoPath = "${config.home.homeDirectory}/src/seriousben/serious-nixos-config";
 
   # Build git hooks directory in the nix store (read-only)
-  gitHooksDir = pkgs.runCommand "git-hooks" {} ''
+  gitHooksDir = pkgs.runCommand "git-hooks" { } ''
     mkdir -p $out
     cp ${./files/config/git-hooks/pre-commit} $out/pre-commit
     chmod +x $out/pre-commit
   '';
 
   # Helper: pick symlink or store copy based on useSymlinks
-  mkFileSource = storePath: repoRelPath:
-    if cfg.useSymlinks
-    then config.lib.file.mkOutOfStoreSymlink "${repoPath}/${repoRelPath}"
-    else storePath;
+  mkFileSource =
+    storePath: repoRelPath:
+    if cfg.useSymlinks then
+      config.lib.file.mkOutOfStoreSymlink "${repoPath}/${repoRelPath}"
+    else
+      storePath;
 in
 {
   options.seriousben.user = {
@@ -114,138 +116,139 @@ in
         '';
       };
 
-      programs.direnv = {
-        enable = true;
-        nix-direnv.enable = true;
-        stdlib = ''
-          layout_poetry() {
-            if ! direnv_load poetry run direnv dump; then
-              log_error "failed to enter Poetry env, do you need 'poetry install'?"
-              return 2
+      programs = {
+        direnv = {
+          enable = true;
+          nix-direnv.enable = true;
+          stdlib = ''
+            layout_poetry() {
+              if ! direnv_load poetry run direnv dump; then
+                log_error "failed to enter Poetry env, do you need 'poetry install'?"
+                return 2
+              fi
+            }
+          '';
+        };
+
+        fish = {
+          enable = true;
+          plugins = [
+            {
+              name = "z";
+              src = inputs.fish-z;
+            }
+            {
+              name = "theme-bobthefish";
+              src = inputs.theme-bobthefish;
+            }
+          ];
+
+          interactiveShellInit = lib.strings.concatStrings (
+            lib.strings.intersperse "\n" [
+              (builtins.readFile ./files/config/config.fish)
+              "set -g SHELL ${pkgs.fish}/bin/fish"
+            ]
+          );
+
+          functions = {
+            command_stress_test = {
+              body = builtins.readFile ./files/config/command_stress_test.fish;
+              description = "Stress test a command by running it multiple times.";
+            };
+          };
+
+          shellAliases = {
+            mage = "go run mage.go --";
+          };
+
+          # macOS-specific: Fix PATH re-ordered by path_helper
+          loginShellInit = lib.mkIf pkgs.stdenv.isDarwin (
+            let
+              profiles = [
+                "/etc/profiles/per-user/$USER"
+                "$HOME/.nix-profile"
+                "(set -q XDG_STATE_HOME; and echo $XDG_STATE_HOME; or echo $HOME/.local/state)/nix/profile"
+                "/run/current-system/sw"
+                "/nix/var/nix/profiles/default"
+              ];
+              makeBinSearchPath = lib.concatMapStringsSep " " (path: "${path}/bin");
+            in
+            ''
+              fish_add_path --move --prepend --path ${makeBinSearchPath profiles}
+              set fish_user_paths $fish_user_paths
+            ''
+          );
+        };
+
+        zsh = {
+          enable = true;
+          # Adopt the 26.05 default: keep zsh dotfiles under XDG config
+          # ($XDG_CONFIG_HOME/zsh) instead of $HOME.
+          dotDir = "${config.xdg.configHome}/zsh";
+          initContent = ''
+            if [[ $(ps -o command= -p "$PPID" | awk '{print $1}') != 'fish' ]]
+              then
+                  exec fish -l
             fi
-          }
-        '';
-      };
+          '';
+        };
 
-      programs.fish = {
-        enable = true;
-        plugins = [
-          {
-            name = "z";
-            src = inputs.fish-z;
-          }
-          {
-            name = "theme-bobthefish";
-            src = inputs.theme-bobthefish;
-          }
-        ];
+        git = {
+          enable = true;
+          ignores = lib.strings.intersperse "\n" [
+            (builtins.readFile ./files/config/gitignore)
+            "# direnv patterns"
+            ".envrc.secrets"
+          ];
 
-        interactiveShellInit = lib.strings.concatStrings (
-          lib.strings.intersperse "\n" [
-            (builtins.readFile ./files/config/config.fish)
-            "set -g SHELL ${pkgs.fish}/bin/fish"
-          ]
-        );
-
-        functions = {
-          command_stress_test = {
-            body = (builtins.readFile ./files/config/command_stress_test.fish);
-            description = "Stress test a command by running it multiple times.";
+          settings = {
+            user = {
+              name = "Benjamin Boudreau";
+              email = "boudreau.benjamin@gmail.com";
+              useConfigOnly = true;
+            };
+            alias = {
+              up = "!git remote update -p; git merge --ff-only @{u}; git submodule update --init";
+              cleanup = "!git branch --merged | grep  -v '\\*\\|main\\|develop\\|master' | xargs -n 1 -r git branch -d";
+              prettylog = "log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(r) %C(bold blue)<%an>%Creset' --abbrev-commit --date=relative";
+              root = "rev-parse --show-toplevel";
+              stash-all = "stash save --include-untracked";
+            };
+            branch.autoSetupRebase = "always";
+            # Only auto-set upstream when the new branch name matches the remote
+            # branch (git 2.36+). Prevents `worktree add -b feat origin/main`
+            # from arming a bare `git push` to target main.
+            branch.autoSetupMerge = "simple";
+            core.askPass = "";
+            core.hooksPath = "${gitHooksDir}";
+            credential.helper = "store";
+            github.user = "seriousben";
+            # "simple" refuses a bare push when the upstream name differs from
+            # the local branch name; "tracking" pushed to whatever the upstream
+            # was, which once force-moved main from a worktree branch.
+            push.default = "simple";
+            push.autoSetupRemote = true;
+            init.defaultBranch = "main";
+            status = {
+              submoduleSummary = "true";
+              showUntrackedFiles = "all";
+            };
           };
         };
 
-        shellAliases = {
-          mage = "go run mage.go --";
+        pyenv = {
+          enable = true;
         };
 
-        # macOS-specific: Fix PATH re-ordered by path_helper
-        loginShellInit = lib.mkIf pkgs.stdenv.isDarwin (
-          let
-            profiles = [
-              "/etc/profiles/per-user/$USER"
-              "$HOME/.nix-profile"
-              "(set -q XDG_STATE_HOME; and echo $XDG_STATE_HOME; or echo $HOME/.local/state)/nix/profile"
-              "/run/current-system/sw"
-              "/nix/var/nix/profiles/default"
-            ];
-            makeBinSearchPath = lib.concatMapStringsSep " " (path: "${path}/bin");
-          in
-          ''
-            fish_add_path --move --prepend --path ${makeBinSearchPath profiles}
-            set fish_user_paths $fish_user_paths
-          ''
-        );
-      };
-
-      programs.zsh = {
-        enable = true;
-        # Adopt the 26.05 default: keep zsh dotfiles under XDG config
-        # ($XDG_CONFIG_HOME/zsh) instead of $HOME.
-        dotDir = "${config.xdg.configHome}/zsh";
-        initContent = ''
-          if [[ $(ps -o command= -p "$PPID" | awk '{print $1}') != 'fish' ]]
-          then
-              exec fish -l
-          fi
-        '';
-      };
-
-      programs.git = {
-        enable = true;
-        ignores = lib.strings.intersperse "\n" [
-          (builtins.readFile ./files/config/gitignore)
-          "# direnv patterns"
-          ".envrc.secrets"
-        ];
-
-        settings = {
-          user = {
-            name = "Benjamin Boudreau";
-            email = "boudreau.benjamin@gmail.com";
-            useConfigOnly = true;
-          };
-          alias = {
-            up = "!git remote update -p; git merge --ff-only @{u}; git submodule update --init";
-            cleanup = "!git branch --merged | grep  -v '\\*\\|main\\|develop\\|master' | xargs -n 1 -r git branch -d";
-            prettylog = "log --graph --pretty=format:'%Cred%h%Creset -%C(yellow)%d%Creset %s %Cgreen(r) %C(bold blue)<%an>%Creset' --abbrev-commit --date=relative";
-            root = "rev-parse --show-toplevel";
-            stash-all = "stash save --include-untracked";
-          };
-          branch.autoSetupRebase = "always";
-          # Only auto-set upstream when the new branch name matches the remote
-          # branch (git 2.36+). Prevents `worktree add -b feat origin/main`
-          # from arming a bare `git push` to target main.
-          branch.autoSetupMerge = "simple";
-          core.askPass = "";
-          core.hooksPath = "${gitHooksDir}";
-          credential.helper = "store";
-          github.user = "seriousben";
-          # "simple" refuses a bare push when the upstream name differs from
-          # the local branch name; "tracking" pushed to whatever the upstream
-          # was, which once force-moved main from a worktree branch.
-          push.default = "simple";
-          push.autoSetupRemote = true;
-          init.defaultBranch = "main";
-          status = {
-            submoduleSummary = "true";
-            showUntrackedFiles = "all";
-          };
-        };
-      };
-
-      programs.pyenv = {
-        enable = true;
-      };
-
-      programs.neovim = {
-        enable = true;
-        defaultEditor = true;
-        viAlias = true;
-        # Adopt the 26.05 defaults explicitly (no Ruby/Python3 providers) to
-        # drop them from the closure and silence the stateVersion < 26.05 warning.
-        withRuby = false;
-        withPython3 = false;
-        extraConfig = "
+        neovim = {
+          enable = true;
+          defaultEditor = true;
+          viAlias = true;
+          # Adopt the 26.05 defaults explicitly (no Ruby/Python3 providers) to
+          # drop them from the closure and silence the stateVersion < 26.05 warning.
+          withRuby = false;
+          withPython3 = false;
+          extraConfig = "
           set clipboard=unnamedplus
           colorscheme dracula
 
@@ -256,10 +259,11 @@ in
           \" Auto-remove trailing whitespace on save
           autocmd BufWritePre * :%s/\\s\\+$//e
         ";
-        plugins = with pkgs; [
-          vimPlugins.dracula-nvim
-          vimPlugins.nvim-lastplace
-        ];
+          plugins = with pkgs; [
+            vimPlugins.dracula-nvim
+            vimPlugins.nvim-lastplace
+          ];
+        };
       };
 
       home.file.".psqlrc" = {
@@ -304,11 +308,13 @@ in
     # are owned by serious-agent-config's `scripts/link` (source of truth),
     # which symlinks them into ~/.pi/agent for the chosen profile.
     (lib.mkIf cfg.agents.enable {
-      home.file.".pi/agent/settings.json".source =
-        mkFileSource ./files/agents/pi/settings.json "home-manager/user/files/agents/pi/settings.json";
-      home.file.".pi/agent/extensions".source =
-        mkFileSource ./files/agents/pi/extensions "home-manager/user/files/agents/pi/extensions";
-      home.file.".pi/agent/agents".source = ./files/agents/pi/agents;
+      home.file = {
+        ".pi/agent/settings.json".source =
+          mkFileSource ./files/agents/pi/settings.json "home-manager/user/files/agents/pi/settings.json";
+        ".pi/agent/extensions".source =
+          mkFileSource ./files/agents/pi/extensions "home-manager/user/files/agents/pi/extensions";
+        ".pi/agent/agents".source = ./files/agents/pi/agents;
+      };
     })
   ];
 }
