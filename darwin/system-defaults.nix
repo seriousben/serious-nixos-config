@@ -3,12 +3,6 @@
   user,
   ...
 }:
-let
-  # Chrome installs its "Chrome Apps" as bundles here. Chrome removes the bundle
-  # whenever Chrome decides the app is gone, so re-add it on every activation,
-  # but only when the bundle is really there.
-  devinApp = "/Users/${user}/Applications/Chrome Apps.localized/Devin.app";
-in
 {
   # System activation scripts
   system.activationScripts.postActivation.text = ''
@@ -25,25 +19,6 @@ in
     /usr/bin/sudo -u "${user}" ${pkgs.mysides}/bin/mysides add "Applications" "file:///Applications/" || true
 
     echo "Finder sidebar configuration complete"
-
-    # Keep the Devin Chrome app in the Dock. nix-darwin rewrites `persistent-apps`
-    # as a whole array earlier in activation, which drops any entry it does not
-    # know about, so this runs after that write. The bundle is added only when it
-    # exists, since Chrome removes it when it decides the app is gone.
-    echo "Configuring dock..."
-    devin_app="${devinApp}"
-    # dockutil defaults to the plist of its own user's home. Under the root
-    # activation script that is /var/root, so every call must name the user plist.
-    dock_plist="/Users/${user}/Library/Preferences/com.apple.dock.plist"
-    if [ -d "$devin_app" ]; then
-      if ! ${pkgs.dockutil}/bin/dockutil --find "Devin" "$dock_plist" >/dev/null 2>&1; then
-        ${pkgs.dockutil}/bin/dockutil --add "$devin_app" "$dock_plist" || true
-      fi
-    else
-      echo "Skipping Devin dock item, bundle not present: $devin_app"
-    fi
-
-    echo "Dock configuration complete"
   '';
 
   fonts = {
@@ -166,17 +141,9 @@ in
           allowApplePersonalizedAdvertising = false;
         };
 
-        # Safari settings for web development
-        "com.apple.Safari" = {
-          # Enables Safari Developer Menu
-          IncludeDevelopMenu = true;
-          # Enables Web Inspector
-          WebKitDeveloperExtrasEnabledPreferenceKey = true;
-          # Enables developer extras
-          WebKitPreferences.developerExtrasEnabled = true;
-          # Disable continuous spell checking
-          WebContinuousSpellCheckingEnabled = false;
-        };
+        # Safari settings are not managed here. macOS stores them inside the
+        # TCC-protected Safari container, so `defaults write` fails with "Could
+        # not write domain" even as root.
 
         # Terminal settings for development
         "com.apple.Terminal" = {
@@ -363,17 +330,10 @@ in
         TrackpadThreeFingerTapGesture = 0;
       };
 
-      # Universal Access settings (accessibility)
-      universalaccess = {
-        # Disables zoom with scroll wheel
-        closeViewScrollWheelToggle = false;
-        # Disables zoom following focus
-        closeViewZoomFollowsFocus = false;
-        # Disables transparency reduction
-        reduceTransparency = false;
-        # Sets cursor size to default
-        mouseDriverCursorSize = 1.0;
-      };
+      # Universal Access settings are not managed here. macOS 26 TCC-protects
+      # com.apple.universalaccess, so `defaults write` fails with "Could not
+      # write domain" even as root. Activation runs under `set -e`, so one
+      # failing write aborts the whole switch before home-manager runs.
 
       # Software Update settings
       SoftwareUpdate = {

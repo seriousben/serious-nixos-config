@@ -8,13 +8,11 @@ This directory contains portable user configuration that works on both **Linux**
 user/
 ├── default.nix          # Main portable user config module
 ├── files/
-│   ├── config/          # Shell, git, editor configs
-│   │   ├── config.fish
-│   │   ├── gitignore
-│   │   ├── git-hooks/
-│   │   └── gitleaks/
-│   └── agents/
-│       └── pi/          # pi runtime: settings, extensions, subagents
+│   └── config/          # Shell, git, editor configs
+│       ├── config.fish
+│       ├── gitignore
+│       ├── git-hooks/
+│       └── gitleaks/
 └── README.md            # This file
 ```
 
@@ -25,7 +23,6 @@ user/
 - **Editors**: Neovim with dracula theme
 - **Tools**: direnv, pyenv
 - **Database**: psql configuration
-- **Agents**: pi runtime config (settings, extensions, subagents). Skills and the global `AGENTS.md` are owned by [serious-agent-config](https://github.com/seriousben/serious-agent-config).
 
 ## Options
 
@@ -37,7 +34,6 @@ All options live under `seriousben.user` and default to `true` for backward comp
 | `git.gpgSign` | `true` | Enable GPG commit signing. When `false`, `signing.signByDefault` and `signing.key` are omitted. |
 | `git.sshRewrite` | `true` | Rewrite GitHub HTTPS URLs to SSH. When `false`, the `url."git@github.com:"` block is omitted. |
 | `nix.includeAccessTokens` | `true` | Include `nix-access-tokens.conf` in nix.conf. When `false`, the `!include` line is omitted. |
-| `agents.enable` | `true` | Install pi runtime config files (settings, extensions, subagents). When `false`, all pi file placements are skipped. |
 
 ## macOS-Specific Additions
 
@@ -79,13 +75,11 @@ The user module requires these flake inputs:
               homeDirectory = "/home/seriousben";
               stateVersion = "23.11";
             };
-            # VPS overrides: no symlinks, no GPG, no SSH rewrite, no tokens
+            # VPS overrides: no GPG, no SSH rewrite, no tokens
             seriousben.user = {
-              useSymlinks = false;
               git.gpgSign = false;
               git.sshRewrite = false;
               nix.includeAccessTokens = false;
-              agents.enable = false;
             };
           }
         ];
@@ -121,13 +115,11 @@ The user module requires these flake inputs:
               homeDirectory = "/home/seriousben";
               stateVersion = "23.11";
             };
-            # VPS overrides: no symlinks, no GPG, no SSH rewrite, no tokens
+            # VPS overrides: no GPG, no SSH rewrite, no tokens
             seriousben.user = {
-              useSymlinks = false;
               git.gpgSign = false;
               git.sshRewrite = false;
               nix.includeAccessTokens = false;
-              agents.enable = false;
             };
           }
         ];
@@ -141,11 +133,3 @@ The user module requires these flake inputs:
 ## Usage on macOS (already configured)
 
 For macOS, use the full module at `home-manager/default.nix` which includes the portable config plus macOS-specific additions.
-
-## Agent configs live elsewhere
-
-Skills and the global `AGENTS.md` are no longer managed here. They live in
-[serious-agent-config](https://github.com/seriousben/serious-agent-config)
-(private) and are symlinked into `~/.pi/agent/{skills,AGENTS.md}` by its
-`scripts/link <profile>`. This repo keeps only the pi runtime: `settings.json`,
-extensions, and subagents under `files/agents/pi/`.

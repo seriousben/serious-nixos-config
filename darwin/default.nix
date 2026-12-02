@@ -51,7 +51,6 @@ in
       yq-go
       envsubst
       mysides
-      dockutil
 
       # rust
       rustup
@@ -100,7 +99,6 @@ in
       "seriousben/homebrew-tiltbar" = inputs.tiltbar-tap;
       "stainless-api/homebrew-tap" = inputs.stainless-api-tap;
       "keycardai/homebrew-tap" = inputs.keycard-tap;
-      "manaflow-ai/homebrew-cmux" = inputs.manaflow-cmux-tap;
 
     };
     mutableTaps = true;
@@ -120,7 +118,6 @@ in
     taps = [
       "keycardai/tap"
       "stainless-api/tap"
-      "manaflow-ai/cmux"
     ];
 
     masApps = {
@@ -129,6 +126,7 @@ in
 
     brews = [
       "azure-cli"
+      "docker-credential-helper-ecr"
       "gh"
       "k3d"
       "tilt-dev/tap/tilt"
@@ -142,6 +140,7 @@ in
       "discord"
       "firefox@developer-edition"
       "google-chrome@dev"
+      "terminal-browser"
       "monodraw"
       "alfred"
       "visual-studio-code@insiders"
@@ -173,9 +172,6 @@ in
 
       # docker / k8s
       "orbstack"
-
-      # manaflow
-      "manaflow-ai/cmux/cmux"
     ];
 
     # Homebrew 6.0 requires non-official taps to be explicitly trusted before
@@ -188,7 +184,6 @@ in
       tap "seriousben/tiltbar", trusted: true
       tap "keycardai/tap", trusted: true
       tap "stainless-api/tap", trusted: true
-      tap "manaflow-ai/cmux", trusted: true
     '';
   };
   #services.nix-daemon.enable = true;

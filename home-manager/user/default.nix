@@ -16,26 +16,9 @@ let
     cp ${./files/config/git-hooks/pre-commit} $out/pre-commit
     chmod +x $out/pre-commit
   '';
-
-  # Helper: pick symlink or store copy based on useSymlinks
-  mkFileSource =
-    storePath: repoRelPath:
-    if cfg.useSymlinks then
-      config.lib.file.mkOutOfStoreSymlink "${repoPath}/${repoRelPath}"
-    else
-      storePath;
 in
 {
   options.seriousben.user = {
-    useSymlinks = lib.mkOption {
-      type = lib.types.bool;
-      default = true;
-      description = ''
-        Use out-of-store symlinks pointing at the local repo checkout.
-        Set to false on remote/VPS machines to copy files into the Nix store instead.
-      '';
-    };
-
     git = {
       gpgSign = lib.mkOption {
         type = lib.types.bool;
@@ -65,17 +48,6 @@ in
           Include nix-access-tokens.conf in nix.conf. When false,
           the !include line is omitted to avoid errors when the
           file does not exist.
-        '';
-      };
-    };
-
-    agents = {
-      enable = lib.mkOption {
-        type = lib.types.bool;
-        default = true;
-        description = ''
-          Install Pi agent configuration files.
-          Disable on machines that don't need agent configs.
         '';
       };
     };
@@ -300,20 +272,6 @@ in
           pushInsteadOf = "https://github.com/";
           insteadOf = "https://github.com/";
         };
-      };
-    })
-
-    # ── Agent configs ──────────────────────────────────────────────────
-    # pi runtime only (settings, extensions, subagents). AGENTS.md and skills
-    # are owned by serious-agent-config's `scripts/link` (source of truth),
-    # which symlinks them into ~/.pi/agent for the chosen profile.
-    (lib.mkIf cfg.agents.enable {
-      home.file = {
-        ".pi/agent/settings.json".source =
-          mkFileSource ./files/agents/pi/settings.json "home-manager/user/files/agents/pi/settings.json";
-        ".pi/agent/extensions".source =
-          mkFileSource ./files/agents/pi/extensions "home-manager/user/files/agents/pi/extensions";
-        ".pi/agent/agents".source = ./files/agents/pi/agents;
       };
     })
   ];
